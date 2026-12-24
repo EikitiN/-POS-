@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>学校祭POSモドキ</title>
+<style>
+  :root{
+    --bg:#f7f7f8; --card:#fff; --text:#1a1a1a; --muted:#666;
+    --accent:#2563eb; --danger:#dc2626; --warn:#b45309; --ok:#059669;
+    --border:#e2e2e6; --shadow:0 2px 8px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:16px; overscroll-behavior:none;}
+  body{min-height:100vh; display:flex; flex-direction:column;}
+  button{font:inherit; cursor:pointer; border:none; border-radius:10px; padding:10px 14px; background:#e9e9ee; color:var(--text);}
+  button:active{transform:scale(.97);}
+  button.primary{background:var(--accent); color:#fff;}
+  button.danger{background:var(--danger); color:#fff;}
+  button.ok{background:var(--ok); color:#fff;}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  input,select{font:inherit; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff; width:100%;}
+  .screen{display:none; flex-direction:column; min-height:100vh;}
+  .screen.active{display:flex;}
+  .header{position:sticky; top:0; z-index:20; background:var(--card); border-bottom:1px solid var(--border);
+    padding:8px 12px; display:flex; align-items:center; gap:8px; box-shadow:var(--shadow);}
+  .header h2{margin:0; font-size:16px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .pad{padding:12px;}
+  .grow{flex:1;}
+  .row{display:flex; gap:8px; align-items:center;}
+  .col{display:flex; flex-direction:column; gap:8px;}
+  .card{background:var(--card); border-radius:12px; padding:12px; box-shadow:var(--shadow);}
+  .muted{color:var(--muted); font-size:13px;}
+  .small{font-size:13px;}
+  .center{text-align:center;}
+  .hidden{display:none !important;}
+
+  /* 警告バナー */
+  #warnArea{position:fixed; top:8px; left:50%; transform:translateX(-50%); z-index:100;
+    display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none;}
+  .warn-banner{pointer-events:auto; background:#fff3cd; color:#7a4b00; border:1px solid #e0b84c;
+    padding:8px 16px; border-radius:20px; box-shadow:var(--shadow); font-size:14px; font-weight:600;
+    animation:pop .15s ease;}
+  @keyframes pop{from{transform:scale(.9); opacity:0;} to{transform:scale(1); opacity:1;}}
+
+  /* カメラ */
+  #cameraWrap{position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio:3/1; width:100%;}
+  #cameraWrap video{width:100%; height:100%; object-fit:cover; display:block;}
+  #scanLine{position:absolute; left:8%; right:8%; top:50%; height:2px; background:#ef4444;
+    box-shadow:0 0 8px #ef4444; pointer-events:none;}
+  #camHint{position:absolute; bottom:6px; left:0; right:0; text-align:center; color:#fff;
+    font-size:12px; text-shadow:0 1px 2px #000; pointer-events:none;}
+  #camStatus{position:absolute; top:8px; left:8px; background:rgba(0,0,0,.55); color:#fff;
+    font-size:12px; padding:4px 8px; border-radius:8px; pointer-events:none;}
+
+  /* 商品リスト */
+  #itemList{display:flex; flex-direction:column; gap:6px; overflow-y:auto;}
+  .item-row{display:flex; align-items:center; gap:8px; background:var(--card); border-radius:10px;
+    padding:8px 10px; box-shadow:var(--shadow);}
+  .item-row .name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .item-row .jan{font-size:11px; color:var(--muted);}
+  .qty-ctrl{display:flex; align-items:center; gap:4px;}
+  .qty-ctrl button{width:32px; height:32px; padding:0; border-radius:8px; font-size:18px; line-height:1;}
+  .qty-ctrl .qty{min-width:24px; text-align:center; font-weight:700;}
+
+  /* 支払い */
+  #payDisplay{background:var(--card); border-radius:12px; padding:16px; text-align:center; box-shadow:var(--shadow);}
+  #payDisplay .total{font-size:32px; font-weight:800;}
+  #payDisplay .paid{font-size:20px; margin-top:4px;}
+  #payDisplay .change{font-size:18px; margin-top:4px;}
+  .money-grid{display:grid; gap:8px;}
+  .money-grid button{padding:14px 6px; font-weight:700; font-size:15px;}
+  #coinShortNotice{color:var(--danger); font-weight:700; font-size:13px; min-height:18px; text-align:center;}
+  #changeComposition{font-size:13px; color:var(--muted); text-align:center; min-height:18px;}
+  .money-grid button.bill {
+  border: 3px solid #2563eb;
+  background: #eef2ff;
+  color: #1e3a8a;
+}
+.money-grid button.coin {
+  border: 3px solid #9ca3af;
+  background: #f9fafb;
+}
+
+  /* オーバーレイ */
+  .overlay{position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:200; display:none;
+    align-items:center; justify-content:center; padding:16px;}
+  .overlay.open{display:flex;}
+  .overlay .panel{background:var(--card); border-radius:16px; max-width:520px; width:100%;
+    max-height:88vh; display:flex; flex-direction:column; box-shadow:0 8px 32px rgba(0,0,0,.25);}
+  .overlay .panel .panel-head{padding:14px 16px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:8px;}
+  .overlay .panel .panel-head h3{margin:0; font-size:16px; flex:1;}
+  .overlay .panel .panel-body{padding:12px 16px; overflow-y:auto; flex:1;}
+  .overlay .panel .panel-foot{padding:12px 16px; border-top:1px solid var(--border);
+    display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;}
+
+  /* 商品選択ポップアップ */
+  .product-choice{display:flex; flex-direction:column; gap:6px;}
+  .product-choice button{display:flex; justify-content:space-between; align-items:center;
+    padding:12px 14px; background:#f0f0f4; text-align:left;}
+  .product-choice button .pname{font-weight:600;}
+  .product-choice button .pjan{font-size:11px; color:var(--muted);}
+
+  /* テンキー */
+  .keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:6px;}
+  .keypad button{padding:14px 0; font-size:18px; font-weight:700;}
+  .keypad .wide{grid-column:span 2;}
+
+  /* 履歴 */
+  .hist-item{background:var(--card); border-radius:10px; padding:10px 12px; box-shadow:var(--shadow);
+    display:flex; align-items:flex-start; gap:8px;}
+  .hist-item .info{flex:1; min-width:0;}
+  .hist-item .info .line1{font-weight:700; font-size:14px;}
+  .hist-item .info .line2{font-size:12px; color:var(--muted); margin-top:2px;}
+  .hist-item .dots{width:32px; height:32px; padding:0; border-radius:8px; font-size:20px; line-height:1;}
+
+  .setting-row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0;
+    border-bottom:1px solid var(--border);}
+  .setting-row:last-child{border-bottom:none;}
+  .setting-row .label{flex:1; min-width:0;}
+  .setting-row .label .desc{font-size:12px; color:var(--muted); margin-top:2px;}
+  .switch{position:relative; width:48px; height:28px; flex:none;}
+  .switch input{opacity:0; width:0; height:0;}
+  .switch .slider{position:absolute; inset:0; background:#ccc; border-radius:28px; transition:.2s;}
+  .switch .slider:before{content:""; position:absolute; width:22px; height:22px; left:3px; top:3px;
+    background:#fff; border-radius:50%; transition:.2s;}
+  .switch input:checked + .slider{background:var(--accent);}
+  .switch input:checked + .slider:before{transform:translateX(20px);}
+
+  #toast{position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:300;
+    background:#222; color:#fff; padding:10px 18px; border-radius:20px; font-size:14px;
+    opacity:0; transition:opacity .2s; pointer-events:none;}
+  #toast.show{opacity:1;}
+
+  .badge{display:inline-block; background:#eef2ff; color:#3730a3; font-size:11px; padding:2px 8px;
+    border-radius:10px; margin-left:6px;}
+
+  .scroll-x{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+/* 長押し時のテキスト選択・コールアウト・メニューを禁止 */
+#screen-scan, #screen-scan *,
+#btnHoldScan {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;   /* iOSの長押しコールアウト */
+  -webkit-user-drag: none;
+}
+
+/* 長押しボタンはスクロール・ズーム・長押しメニューを完全抑止 */
+#btnHoldScan {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+  body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+</style>
+</head>
+<body>
+
+<div id="warnArea"></div>
+<div id="toast"></div>
+
+<!-- ============ 初期画面（イベント/レジ入力） ============ -->
+<section class="screen active" id="screen-setup">
+  <div class="header"><h2>学校祭POSモドキ</h2>
+    <button id="btnSetupSettings">設定</button>
+  </div>
+  <div class="pad col">
+    <div class="card col">
+      <label>イベント名
+        <input id="inputEvent" placeholder="例：学校祭">
+      </label>
+      <label>レジ名
+        <input id="inputRegister" placeholder="例：レジA">
+      </label>
+      <div class="muted small">同じイベント名・レジ名なら、再読み込み後にデータを引き継ぎます。</div>
+      <button class="primary" id="btnSetupStart" style="padding:14px;">読み取りを開始</button>
+    </div>
+    <div class="card col">
+      <div style="font-weight:700;">商品登録QRコード読み取り</div>
+      <div class="muted small">「JANコード, "商品名", 金額」を改行でつないだUTF-8テキストのQRを読み取ります。データがない場合は none。</div>
+      <button id="btnSetupQr" class="primary">QRコードを読み取る</button>
+      <button id="btnSetupQrText">テキストで入力する</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 読み取り画面 ============ -->
+<section class="screen" id="screen-scan">
+  <div class="header">
+    <h2 id="scanTitle">読み取り</h2>
+    <button id="btnScanSettings">設定</button>
+  </div>
+  <div class="pad col" style="gap:10px;">
+    <div id="coinShortNotice"></div>
+    <div id="cameraWrap">
+      <video id="video" playsinline muted></video>
+      <div id="scanLine"></div>
+      <div id="camStatus" class="hidden"></div>
+      <div id="camHint">ボタン長押しで読み取り</div>
+    </div>
+    <div class="row">
+      <button id="btnTorch" style="flex:1;">照明</button>
+      <button id="btnCamRestart" style="flex:1;">再起動</button>
+      <button id="btnShortage" style="flex:1;">釣り銭不足</button>
+    </div>
+<!-- 読み取り画面：ボタン配置をJSで制御するためID付与 -->
+<div class="row" id="scanActionRow">
+    <button id="btnGoPay" class="ok" style="padding:16px; font-weight:700;">会計へ</button>
+  <button id="btnHoldScan" class="primary" style="padding:16px; font-size:17px; font-weight:700;">長押しで読み取り</button>
+</div>
+<div class="row" id="scanDangerRow">
+  <button id="btnUndoLast">最新1件を破棄</button>
+  <button id="btnClearAll" class="danger">全削除</button>
+  <button id="btnManual">手動入力</button>
+</div>
+    <div class="row">
+      <button id="btnHistory" style="flex:1;">履歴</button>
+      <button id="btnExport" class="primary" style="flex:1;">送信</button>
+    </div>
+    <div class="muted small" id="scanSummary"></div>
+    <div id="itemList" style="max-height:42vh;"></div>
+  </div>
+</section>
+
+<!-- ============ 支払い中画面 ============ -->
+<section class="screen" id="screen-pay">
+  <div class="header">
+    <button id="btnPayBack">← 戻る</button>
+    <h2>支払い</h2>
+  </div>
+  <div class="pad col" style="gap:10px;">
+    <div id="coinShortNoticePay" style="color:var(--danger); font-weight:700; font-size:13px; text-align:center;"></div>
+    <div id="payDisplay">
+      <div class="muted">合計</div>
+      <div class="total" id="payTotal">¥0</div>
+      <div class="paid" id="payPaid">お預かり ¥0</div>
+      <div class="change" id="payChange">釣り銭 ¥0</div>
+      <div id="changeComposition"></div>
+    </div>
+    <div class="row">
+      <button id="btnPayModeMoney" class="primary" style="flex:1;">硬貨・紙幣</button>
+      <button id="btnPayModeKeypad" style="flex:1;">テンキー</button>
+    </div>
+    <div id="payMoneyArea">
+      <div class="money-grid" id="moneyGrid"></div>
+      <button id="btnExact" class="ok" style="width:100%; margin-top:8px; padding:12px;">ぴったりの金額</button>
+    </div>
+    <div id="payKeypadArea" class="hidden">
+      <div class="card" style="text-align:right; font-size:22px; font-weight:700; min-height:52px;" id="keypadDisplay">0</div>
+      <div class="keypad" id="keypad" style="margin-top:8px;"></div>
+      <button id="btnExactKeypad" class="ok" style="width:100%; margin-top:8px; padding:12px;">ぴったりの金額</button>
+    </div>
+    <button id="btnPayConfirm" class="primary" style="padding:16px; font-size:17px; font-weight:700;">支払い確定</button>
+  </div>
+</section>
+
+<!-- ============ 支払い完了画面 ============ -->
+<section class="screen" id="screen-done">
+  <div class="header">
+    <button id="btnDoneBack">← 戻る</button>
+    <h2>支払い完了</h2>
+  </div>
+  <div class="pad col" style="gap:10px; align-items:center; justify-content:center; flex:1;">
+    <div class="card center" style="width:100%;">
+      <div style="font-size:40px;">✅</div>
+      <div style="font-size:20px; font-weight:800; margin-top:8px;">お支払いありがとうございました</div>
+      <div class="muted" id="doneDetail" style="margin-top:8px;"></div>
+    </div>
+    <button class="primary" id="btnDoneNext" style="width:100%; padding:16px; font-size:17px; font-weight:700;">次の会計へ</button>
+  </div>
+</section>
+
+<!-- ============ 設定画面 ============ -->
+<section class="screen" id="screen-settings">
+  <div class="header">
+    <button id="btnSettingsBack">← 戻る</button>
+    <h2>設定</h2>
+  </div>
+  <div class="pad col" style="gap:10px;">
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:6px;">一般</div>
+      <div class="setting-row">
+        <div class="label">利き手<div class="desc">右手：読み取りボタン右側、削除系ボタン左側</div></div>
+        <select id="setHand" style="width:110px;"><option value="right">右手</option><option value="left">左手</option></select>
+      </div>
+      <div class="setting-row">
+        <div class="label">読み取り時にライトを点灯<div class="desc">長押し中のみ点灯します</div></div>
+        <label class="switch"><input type="checkbox" id="setTorchOnScan"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="label">商品取り消し時に確認画面<div class="desc">最新1件破棄・全削除で確認</div></div>
+        <label class="switch"><input type="checkbox" id="setConfirmRemove"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="label">読み取り方式<div class="desc">中央付近のバーコードを読む／1つだけ映すよう案内</div></div>
+        <select id="setScanMode" style="width:130px;"><option value="center">中央優先</option><option value="single">1つのみ案内</option></select>
+      </div>
+      <div class="setting-row">
+        <div class="label">設定保持期間(時間)<div class="desc">レジ名・イベント名を保持し直接読み取り画面へ</div></div>
+        <input type="number" id="setRetainHours" style="width:90px;" min="0" step="1">
+      </div>
+      <button id="btnSettingsToSetup" style="width:100%; margin-top:8px;">イベント名入力画面へ戻る</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:6px;">商品登録・管理</div>
+      <div class="row" style="margin-bottom:6px;">
+        <button id="btnProdScan" class="primary" style="flex:1;">バーコードでJAN入力</button>
+        <button id="btnProdExport" style="flex:1;">商品エクスポート</button>
+      </div>
+      <div class="col" id="prodAddArea">
+        <input id="prodJan" placeholder="JANコード（数字）">
+        <input id="prodName" placeholder="商品名">
+        <input id="prodPrice" placeholder="金額（数字）" type="number">
+        <button id="btnProdAdd" class="primary">商品を追加</button>
+      </div>
+      <div class="muted small" style="margin:8px 0 4px;">登録済み商品</div>
+      <div id="prodList" class="col" style="gap:4px;"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:6px;">データ</div>
+      <button id="btnSettingsClearAll" class="danger" style="width:100%;">IndexedDBの全データを削除</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 各種オーバーレイ ============ -->
+
+<!-- 商品選択ポップアップ -->
+<div class="overlay" id="ovChoice">
+  <div class="panel">
+    <div class="panel-head"><h3>商品を選択</h3><button data-close>✕</button></div>
+    <div class="panel-body">
+      <div class="muted small" style="margin-bottom:8px;">読み取れなかった／バーコードなしの商品を選んでください。</div>
+      <div class="product-choice" id="choiceList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 個数入力ポップアップ -->
+<div class="overlay" id="ovQty">
+  <div class="panel">
+    <div class="panel-head"><h3 id="qtyTitle">個数</h3><button data-close>✕</button></div>
+    <div class="panel-body">
+      <div class="card center" style="font-size:28px; font-weight:800;" id="qtyDisplay">1</div>
+      <div class="keypad" id="qtyKeypad" style="margin-top:8px;"></div>
+    </div>
+    <div class="panel-foot">
+      <button data-close>キャンセル</button>
+      <button class="primary" id="btnQtyOk">決定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 確認ポップアップ -->
+<div class="overlay" id="ovConfirm">
+  <div class="panel">
+    <div class="panel-head"><h3 id="confirmTitle">確認</h3></div>
+    <div class="panel-body"><div id="confirmBody"></div></div>
+    <div class="panel-foot">
+      <button id="btnConfirmCancel">キャンセル</button>
+      <button class="danger" id="btnConfirmOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- 釣り銭不足設定 -->
+<div class="overlay" id="ovShortage">
+  <div class="panel">
+    <div class="panel-head"><h3>釣り銭不足・使いたくない金種</h3><button data-close>✕</button></div>
+    <div class="panel-body">
+      <div class="muted small" style="margin-bottom:8px;">チェックした金種は釣り銭に使わないよう優先します（必須なら使います）。</div>
+      <div id="shortageList" class="col"></div>
+    </div>
+    <div class="panel-foot"><button class="primary" data-close>閉じる</button></div>
+  </div>
+</div>
+
+<!-- 送信オーバーレイ -->
+<div class="overlay" id="ovExport">
+  <div class="panel">
+    <div class="panel-head"><h3>データを送信</h3><button data-close>✕</button></div>
+    <div class="panel-body col">
+      <button class="primary" id="btnShare">共有する（Web Share API）</button>
+      <button id="btnDownload">JSONをダウンロード</button>
+      <button id="btnClipboard">テキストをクリップボードへ</button>
+      <div class="muted small" id="exportInfo"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 履歴オーバーレイ -->
+<div class="overlay" id="ovHistory">
+  <div class="panel">
+    <div class="panel-head"><h3>履歴</h3><button data-close>✕</button></div>
+    <div class="panel-body" id="historyList"></div>
+  </div>
+</div>
+
+<!-- 履歴編集オーバーレイ -->
+<div class="overlay" id="ovHistoryEdit">
+  <div class="panel">
+    <div class="panel-head"><h3>支払いを編集</h3><button data-close>✕</button></div>
+    <div class="panel-body col">
+      <div id="heInfo" class="muted small"></div>
+      <label>支払い金額<input id="hePaid" type="number"></label>
+      <label>メモ<input id="heNote"></label>
+    </div>
+    <div class="panel-foot">
+      <button data-close>キャンセル</button>
+      <button class="primary" id="btnHeSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- テキスト入力（商品登録・QRテキスト） -->
+<div class="overlay" id="ovTextInput">
+  <div class="panel">
+    <div class="panel-head"><h3 id="tiTitle">テキスト入力</h3><button data-close>✕</button></div>
+    <div class="panel-body">
+      <textarea id="tiText" rows="10" style="width:100%; font:inherit; padding:10px; border:1px solid var(--border); border-radius:8px;"></textarea>
+      <div class="muted small" style="margin-top:6px;">「JANコード, "商品名", 金額」を改行でつなぐ。データなしは none。</div>
+    </div>
+    <div class="panel-foot">
+      <button data-close>キャンセル</button>
+      <button class="primary" id="btnTiOk">登録</button>
+    </div>
+  </div>
+</div>
+
+<!-- 商品エクスポートオーバーレイ -->
+<div class="overlay" id="ovProdExport">
+  <div class="panel">
+    <div class="panel-head"><h3>商品エクスポート</h3><button data-close>✕</button></div>
+    <div class="panel-body col">
+      <div id="peQrArea" class="center"></div>
+      <button id="btnPeQrToggle" class="primary">QRコードを表示</button>
+      <button id="btnPeClipboard">テキストをクリップボードへ</button>
+      <button id="btnPeUrl">URLクエリに乗せてコピー</button>
+      <div class="muted small" id="peInfo"></div>
+    </div>
+  </div>
+</div>
+
+<!-- カメラ再起動ステータス -->
+<div class="overlay" id="ovCamRestart">
+  <div class="panel">
+    <div class="panel-head"><h3>カメラ再起動中</h3></div>
+    <div class="panel-body center" id="camRestartMsg">カメラを再起動しています…</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   定数・ユーティリティ
+============================================================ */
+const DB_NAME = 'schoolfest_pos';
+const DB_VERSION = 1;
+const STORE_SALES = 'sales';       // 支払い確定データ
+const STORE_SETTINGS = 'settings'; // 設定・商品など
+const STORE_PENDING = 'pending';   // 読み取り途中（任意）
+
+const COINS = [1,5,10,50,100,500];
+const BILLS = [1000,5000,10000];
+const ALL_MONEY = [...BILLS, ...COINS]; // 降順で扱う
+
+const DEFAULT_PRODUCTS = [
+
+];
+  /*// 飲み物10種
+  {jan:'1001', name:'お茶', price:100, cat:'drink'},
+  {jan:'1002', name:'烏龍茶', price:100, cat:'drink'},
+  {jan:'1003', name:'緑茶', price:100, cat:'drink'},
+  {jan:'1004', name:'コーラ', price:100, cat:'drink'},
+  {jan:'1005', name:'オレンジジュース', price:100, cat:'drink'},
+  {jan:'1006', name:'りんごジュース', price:100, cat:'drink'},
+  {jan:'1007', name:'スポーツドリンク', price:100, cat:'drink'},
+  {jan:'1008', name:'ミネラルウォーター', price:100, cat:'drink'},
+  {jan:'1009', name:'コーヒー', price:100, cat:'drink'},
+  {jan:'1010', name:'紅茶', price:100, cat:'drink'},
+  // 食べ物10種
+  {jan:'2001', name:'からあげ', price:300, cat:'food'},
+  {jan:'2002', name:'フランクフルト', price:300, cat:'food'},
+  {jan:'2003', name:'焼きそば', price:300, cat:'food'},
+  {jan:'2004', name:'たこ焼き', price:300, cat:'food'},
+  {jan:'2005', name:'お好み焼き', price:300, cat:'food'},
+  {jan:'2006', name:'やきとり', price:300, cat:'food'},
+  {jan:'2007', name:'ポテト', price:300, cat:'food'},
+  {jan:'2008', name:'クレープ', price:300, cat:'food'},
+  {jan:'2009', name:'綿あめ', price:300, cat:'food'},
+  {jan:'2010', name:'チョコバナナ', price:300, cat:'food'},*/
+
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function nowJST() {
+  // 秒単位、JST。ISO風文字列 + タイムゾーン
+  const d = new Date();
+  const jst = new Date(d.getTime() + 9*3600*1000);
+  const p = n => String(n).padStart(2,'0');
+  return `${jst.getUTCFullYear()}-${p(jst.getUTCMonth()+1)}-${p(jst.getUTCDate())}T${p(jst.getUTCHours())}:${p(jst.getUTCMinutes())}:${p(jst.getUTCSeconds())}+09:00`;
+}
+function nowTS(){ return Date.now(); }
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+/* 警告バナー（複数は重ねて表示） */
+const warnTimers = new Map();
+function showWarn(msg, ms=3000, key=msg) {
+  // 同じキーなら既存を消して差し替え（重ね表示）
+  const area = $('#warnArea');
+  let el = area.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  if (el) el.remove();
+  el = document.createElement('div');
+  el.className = 'warn-banner';
+  el.dataset.key = key;
+  el.textContent = msg;
+  el.addEventListener('click', () => { el.remove(); clearTimeout(warnTimers.get(key)); warnTimers.delete(key); });
+  area.appendChild(el);
+  clearTimeout(warnTimers.get(key));
+  warnTimers.set(key, setTimeout(() => { el.remove(); warnTimers.delete(key); }, ms));
+}
+
+/* 警告音（WebAudio） */
+let audioCtx = null;
+function beep(freq=880, dur=0.12, type='sine', vol=0.25) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.stop(audioCtx.currentTime + dur);
+  } catch(e){}
+}
+function scanBeep(){ beep(1200, 0.08, 'square', 0.18); }
+function warnBeep(){ beep(400, 0.18, 'sawtooth', 0.3); setTimeout(()=>beep(300,0.22,'sawtooth',0.3), 180); }
+
+/* ============================================================
+   IndexedDB
+============================================================ */
+let db = null;
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_SALES)) {
+        const s = d.createObjectStore(STORE_SALES, {keyPath:'id', autoIncrement:true});
+        s.createIndex('byEventRegister', ['event','register'], {unique:false});
+      }
+      if (!d.objectStoreNames.contains(STORE_SETTINGS)) {
+        d.createObjectStore(STORE_SETTINGS, {keyPath:'key'});
+      }
+      if (!d.objectStoreNames.contains(STORE_PENDING)) {
+        d.createObjectStore(STORE_PENDING, {keyPath:'id', autoIncrement:true});
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = e => reject(e.target.error);
+  });
+}
+function tx(store, mode='readonly') {
+  return db.transaction(store, mode).objectStore(store);
+}
+function idbGet(store, key) {
+  return new Promise((res, rej) => {
+    const r = tx(store).get(key);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbPut(store, val) {
+  return new Promise((res, rej) => {
+    const r = tx(store,'readwrite').put(val);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbAdd(store, val) {
+  return new Promise((res, rej) => {
+    const r = tx(store,'readwrite').add(val);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbDelete(store, key) {
+  return new Promise((res, rej) => {
+    const r = tx(store,'readwrite').delete(key);
+    r.onsuccess = () => res();
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbGetAll(store) {
+  return new Promise((res, rej) => {
+    const r = tx(store).getAll();
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idbClear(store) {
+  return new Promise((res, rej) => {
+    const r = tx(store,'readwrite').clear();
+    r.onsuccess = () => res();
+    r.onerror = () => rej(r.error);
+  });
+}
+
+/* 設定の読み書き（IndexedDB + インメモリ） */
+const settings = {
+  hand: 'right',
+  torchOnScan: true,
+  confirmRemove: false,
+  scanMode: 'center',
+  retainHours: 24,
+  event: '',
+  register: '',
+  savedAt: 0,
+  products: DEFAULT_PRODUCTS.slice(),
+  shortage: {}, // {moneyValue: true} → 使いたくない
+};
+
+async function loadSettings() {
+  const rec = await idbGet(STORE_SETTINGS, 'app');
+  if (rec) {
+    Object.assign(settings, rec);
+    if (!Array.isArray(settings.products) || settings.products.length === 0) {
+      settings.products = DEFAULT_PRODUCTS.slice();
+    }
+    if (!settings.shortage) settings.shortage = {};
+  } else {
+    // 初回デフォルト
+    settings.products = DEFAULT_PRODUCTS.slice();
+    await saveSettings();
+  }
+}
+async function saveSettings() {
+  await idbPut(STORE_SETTINGS, { key:'app', ...settings });
+}
+
+/* ============================================================
+   カメラ・バーコード
+============================================================ */
+let videoEl = null, stream = null, track = null;
+let detector = null;
+let scanningLoopActive = false;
+let scanningHeld = false;        // 長押し中か
+let scanConsumed = false;        // この長押しで読み取り済みか
+let torchOn = false;
+let camRestartCount = 0;
+let lastVideoTime = 0;
+let camWatchdog = null;
+let currentScreen = 'setup';
+
+const barcodeFormats = ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code'];
+
+async function initDetector() {
+  if ('BarcodeDetector' in window) {
+    try {
+      const supported = await BarcodeDetector.getSupportedFormats();
+      detector = new BarcodeDetector({ formats: barcodeFormats.filter(f => supported.includes(f)) });
+    } catch(e) { detector = null; }
+  }
+}
+
+async function startCamera() {
+  stopCamera();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: {ideal:1280}, height: {ideal:720} },
+      audio: false
+    });
+    videoEl = $('#video');
+    videoEl.srcObject = stream;
+    await videoEl.play();
+    track = stream.getVideoTracks()[0];
+    torchOn = false;
+    updateTorchBtn();
+    camRestartCount = 0;
+    startVideoWatchdog();
+  } catch(e) {
+    showWarn('カメラを起動できません: ' + (e.message || e), 4000, 'camera');
+  }
+}
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  track = null;
+  if (camWatchdog) { clearInterval(camWatchdog); camWatchdog = null; }
+}
+function startVideoWatchdog() {
+  if (camWatchdog) clearInterval(camWatchdog);
+  lastVideoTime = -1;
+  camWatchdog = setInterval(async () => {
+    if (currentScreen !== 'scan') return;
+    if (!videoEl || !videoEl.srcObject) return;
+    if (videoEl.readyState < 2 || videoEl.videoWidth === 0) {
+      await handleCameraStall();
+    }
+  }, 2000);
+}
+async function handleCameraStall() {
+  if (camRestartCount >= 5) {
+    showWarn('カメラの映像が復旧しません。再起動ボタンを押してください。', 4000, 'camfail');
+    return;
+  }
+  camRestartCount++;
+  const ov = $('#ovCamRestart');
+  $('#camRestartMsg').textContent = `カメラの映像がないため、再起動をしています (${camRestartCount}/5)`;
+  ov.classList.add('open');
+  await sleep(1200);
+  await startCamera();
+  ov.classList.remove('open');
+}
+
+async function setTorch(on) {
+  if (!track) return;
+  try {
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.torch) {
+      await track.applyConstraints({ advanced: [{ torch: on }] });
+      torchOn = on;
+      updateTorchBtn();
+    }
+  } catch(e) { /* 無視 */ }
+}
+function updateTorchBtn() {
+  const b = $('#btnTorch');
+  if (!b) return;
+  b.textContent = torchOn ? 'ライト ON' : 'ライト OFF';
+  b.style.background = torchOn ? '#2563eb' : '';
+  b.style.color = torchOn ? '#fff' : '';
+}
+
+/* 読み取りループ（長押し中のみ） */
+async function scanLoop() {
+  if (!scanningLoopActive) return;
+  if (scanningHeld && !scanConsumed && videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+    try {
+      let codes = [];
+      if (detector) {
+        codes = await detector.detect(videoEl);
+      }
+      if (codes && codes.length > 0) {
+        let chosen;
+        if (settings.scanMode === 'single') {
+          chosen = codes[0];
+        } else {
+          // 中央に最も近いもの
+          const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+          const cx = vw/2, cy = vh/2;
+          let best = null, bestDist = Infinity;
+          for (const c of codes) {
+            const bb = c.boundingBox;
+            if (!bb) continue;
+            const mx = bb.x + bb.width/2, my = bb.y + bb.height/2;
+            const d = Math.hypot(mx-cx, my-cy);
+            if (d < bestDist) { bestDist = d; best = c; }
+          }
+          chosen = best || codes[0];
+        }
+        if (chosen && chosen.rawValue) {
+          scanConsumed = true;
+          handleBarcode(chosen.rawValue);
+        }
+      }
+    } catch(e) { /* 検出エラーは無視 */ }
+  }
+  setTimeout(scanLoop, 250);
+}
+
+/* ============================================================
+   商品・読み取りデータ
+============================================================ */
+let pendingItems = []; // {jan, name, price, qty}
+let unregisteredJans = []; // 未登録JANのみ保持
+let payState = null;
+
+function findProduct(jan) {
+  return settings.products.find(p => String(p.jan) === String(jan));
+}
+
+function renderItems() {
+  const list = $('#itemList');
+  list.innerHTML = '';
+  let total = 0;
+  pendingItems.forEach((it, idx) => {
+    total += it.price * it.qty;
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+      <div class="name">
+        <div>${escapeHtml(it.name)}</div>
+        <div class="jan">${escapeHtml(String(it.jan))} / ¥${it.price}</div>
+      </div>
+      <div class="qty-ctrl">
+        <button data-idx="${idx}" data-act="dec">−</button>
+        <span class="qty">${it.qty}</span>
+        <button data-idx="${idx}" data-act="inc">＋</button>
+      </div>
+      <button class="danger" data-idx="${idx}" data-act="del" style="padding:8px 10px;">削除</button>
+    `;
+    list.appendChild(row);
+  });
+  $('#scanSummary').textContent = `点数: ${pendingItems.reduce((s,i)=>s+i.qty,0)} / 合計 ¥${total}`;
+  updateShortageNotice(total);
+  return total;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* 同じ商品が既にあるか */
+function hasSameProduct(jan) {
+  return pendingItems.some(i => String(i.jan) === String(jan));
+}
+
+/* バーコード読み取り結果の処理 */
+function handleBarcode(raw) {
+  const code = String(raw).trim();
+  if (!code) return;
+  scanBeep();
+  const prod = findProduct(code);
+  if (prod) {
+    if (hasSameProduct(code)) {
+      warnBeep();
+      showWarn('同じ商品が読み取られました。', 3000, 'dup-' + code);
+    }
+    addPendingItem(prod.jan, prod.name, prod.price, 1);
+  } else {
+    warnBeep();
+    showWarn('未登録のバーコードです: ' + code, 3000, 'unknown-' + code);
+    if (!unregisteredJans.includes(code)) unregisteredJans.push(code);
+    // 未登録でも連続読み取り警告
+    if (hasSameProduct(code)) {
+      warnBeep();
+      showWarn('同じ商品が読み取られました。', 3000, 'dup-' + code);
+    }
+    addPendingItem(code, '未登録商品', 0, 1);
+  }
+  renderItems();
+}
+
+function addPendingItem(jan, name, price, qty=1) {
+  const existing = pendingItems.find(i => String(i.jan) === String(jan));
+  if (existing) {
+    existing.qty += qty;
+  } else {
+    pendingItems.push({jan, name, price, qty});
+  }
+}
+
+/* 読み取りポップアップ（商品選択） */
+function openProductChoice() {
+  const list = $('#choiceList');
+  list.innerHTML = '';
+  settings.products.forEach(p => {
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="pname">${escapeHtml(p.name)}</span><span class="pjan">¥${p.price} / ${escapeHtml(String(p.jan))}</span>`;
+    b.addEventListener('click', () => {
+      $('#ovChoice').classList.remove('open');
+      openQtyPopup(p);
+    });
+    list.appendChild(b);
+  });
+  $('#ovChoice').classList.add('open');
+}
+
+/* 個数入力ポップアップ */
+let qtyTarget = null;
+function openQtyPopup(product) {
+  qtyTarget = product;
+  $('#qtyTitle').textContent = `個数：${product.name}`;
+  $('#qtyDisplay').textContent = '1';
+  $('#ovQty').classList.add('open');
+}
+let qtyBuffer = '1';
+function updateQtyDisplay(){ $('#qtyDisplay').textContent = qtyBuffer || '0'; }
+
+function buildKeypad(container, onKey) {
+  container.innerHTML = '';
+  const keys = ['1','2','3','4','5','6','7','8','9','C','0','⌫'];
+  keys.forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = k;
+    b.addEventListener('click', () => onKey(k));
+    container.appendChild(b);
+  });
+}
+buildKeypad($('#qtyKeypad'), (k) => {
+  if (k === 'C') qtyBuffer = '';
+  else if (k === '⌫') qtyBuffer = qtyBuffer.slice(0,-1);
+  else qtyBuffer += k;
+  updateQtyDisplay();
+});
+$('#btnQtyOk').addEventListener('click', () => {
+  const n = parseInt(qtyBuffer, 10);
+  if (qtyTarget && n > 0) {
+    addPendingItem(qtyTarget.jan, qtyTarget.name, qtyTarget.price, n);
+    renderItems();
+  }
+  $('#ovQty').classList.remove('open');
+});
+
+/* 確認ポップアップ */
+let confirmCb = null;
+function openConfirm(title, body, cb) {
+  $('#confirmTitle').textContent = title;
+  $('#confirmBody').innerHTML = body;
+  confirmCb = cb;
+  const foot = $('#ovConfirm .panel-foot');
+  // 利き手と反対側にOKを配置（右手なら左、左手なら右）
+  foot.style.flexDirection = settings.hand === 'right' ? 'row-reverse' : 'row';
+  $('#ovConfirm').classList.add('open');
+}
+$('#btnConfirmCancel').addEventListener('click', () => { $('#ovConfirm').classList.remove('open'); confirmCb = null; });
+$('#btnConfirmOk').addEventListener('click', () => {
+  $('#ovConfirm').classList.remove('open');
+  const cb = confirmCb; confirmCb = null;
+  if (cb) cb();
+});
+
+/* 汎用確認（確認不要設定を考慮） */
+function confirmIfNeeded(title, body, cb) {
+  if (settings.confirmRemove) {
+    openConfirm(title, body, cb);
+  } else {
+    cb();
+  }
+}
+
+/* 最新1件破棄 */
+function undoLastItem() {
+  if (pendingItems.length === 0) { toast('削除する商品がありません'); return; }
+  const last = pendingItems[pendingItems.length - 1];
+  const doIt = () => {
+    last.qty -= 1;
+    if (last.qty <= 0) pendingItems.pop();
+    renderItems();
+  };
+  confirmIfNeeded('最新1件を破棄', `「${escapeHtml(last.name)}」を1個削除してよろしいですか？`, doIt);
+}
+function clearAllItems() {
+  if (pendingItems.length === 0) { toast('削除する商品がありません'); return; }
+  openConfirm('全削除', '読み取り中のすべての商品を削除してよろしいですか？', () => {
+    pendingItems = [];
+    unregisteredJans = [];
+    renderItems();
+  });
+}
+
+/* ============================================================
+   釣り銭計算
+============================================================ */
+function computeChange(paid, total) {
+  let change = paid - total;
+  if (change < 0) return null;
+  // 使いたくない金種を後回しにする
+  const unavailable = settings.shortage || {};
+  const result = {};
+  // 1) 使いたくない金種を除いて計算
+  const allowed = ALL_MONEY.filter(m => !unavailable[m]);
+  const disallowed = ALL_MONEY.filter(m => unavailable[m]);
+  let rem = change;
+  for (const m of allowed) {
+    if (rem >= m) {
+      const n = Math.floor(rem / m);
+      result[m] = n;
+      rem -= n * m;
+    }
+  }
+  // 2) 残余は使いたくない金種を使う（必須）
+  for (const m of disallowed) {
+    if (rem >= m) {
+      const n = Math.floor(rem / m);
+      result[m] = (result[m] || 0) + n;
+      rem -= n * m;
+    }
+  }
+  // 3) 1円まで
+  if (rem > 0) {
+    result[1] = (result[1] || 0) + rem;
+  }
+  return { change, coins: result };
+}
+function changeCompositionText(comp) {
+  if (!comp || !comp.coins) return '';
+  const parts = [];
+  ALL_MONEY.forEach(m => {
+    if (comp.coins[m]) parts.push(`${m}円×${comp.coins[m]}`);
+  });
+  return parts.join(' / ');
+}
+
+/* 不足・使いたくない金種の通知 */
+function updateShortageNotice(total) {
+  const notices = [];
+  for (const m of ALL_MONEY) {
+    if (settings.shortage && settings.shortage[m]) {
+      notices.push(`${m}円`);
+    }
+  }
+  const text = notices.length ? `使用を控えている金種: ${notices.join('・')}` : '';
+  $('#coinShortNotice').textContent = text;
+  $('#coinShortNoticePay').textContent = text;
+}
+
+/* ============================================================
+   画面遷移
+============================================================ */
+function showScreen(name) {
+  $$('.screen').forEach(s => s.classList.remove('active'));
+  const el = $('#screen-' + name);
+  if (el) el.classList.add('active');
+  currentScreen = name;
+  if (name === 'scan') {
+      applyHandLayout();
+    if (!stream) startCamera();
+    if (!scanningLoopActive) { scanningLoopActive = true; scanLoop(); }
+  } else {
+    scanningHeld = false;
+    if (stream) { setTorch(false); }
+  }
+  if (name === 'settings') renderSettings();
+  if (name === 'scan') { renderItems(); $('#scanTitle').textContent = `${settings.event} / ${settings.register}`; }
+// 設定変更時
+$('#setHand').addEventListener('change', async () => {
+  settings.hand = $('#setHand').value;
+  await saveSettings();
+  renderSettings();
+  applyHandLayout();
+  if (payState) renderPay();
+});
+}
+
+/* 履歴を押したときの挙動 */
+let backHandlerActive = false;
+function setupBackHandler() {
+  history.pushState({ screen: 'scan' }, '');
+  window.addEventListener('popstate', onPopState);
+}
+function onPopState(e) {
+  if (currentScreen === 'pay') {
+    showScreen('scan');
+    history.pushState({ screen: 'scan' }, '');
+  } else if (currentScreen === 'done') {
+    showScreen('pay');
+    history.pushState({ screen: 'pay' }, '');
+  } else if (currentScreen === 'scan') {
+    // 1件のみ戻るボタンで削除
+    undoLastItem();
+    history.pushState({ screen: 'scan' }, '');
+  }
+  // setup や settings はデフォルト動作
+}
+
+/* ============================================================
+   支払い画面
+============================================================ */
+function goToPay() {
+  if (pendingItems.length === 0) { toast('商品が読み取られていません'); return; }
+  const total = pendingItems.reduce((s,i)=>s+i.price*i.qty, 0);
+  payState = { total, paid: 0, mode: 'money', keypadBuffer: '' };
+  showScreen('pay');
+  renderPay();
+  history.pushState({ screen: 'pay' }, '');
+}
+
+function renderPay() {
+  const { total, paid } = payState;
+  $('#payTotal').textContent = `¥${total}`;
+  $('#payPaid').textContent = `お預かり ¥${paid}`;
+  const change = paid - total;
+  $('#payChange').textContent = change >= 0 ? `釣り銭 ¥${change}` : `不足 ¥${-change}`;
+  const comp = change >= 0 ? computeChange(paid, total) : null;
+  $('#changeComposition').textContent = comp ? changeCompositionText(comp) : '';
+  $('#btnPayConfirm').disabled = paid < total;
+  updateShortageNotice(total);
+
+  const grid = $('#moneyGrid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = 'repeat(3,1fr)';
+
+  // 利き手側：1000,500,100（上から）
+  // 反対側：10000,5000,50（上から）
+  // 3列グリッドで、利き手側を右寄せ／左寄せ
+  const hand = settings.hand;
+  const dominant = [1000, 500, 100];
+  const other    = [10000, 2000, 5000, 5, 50, 1];
+
+  // 行ごとに [反対側1, 反対側2, 利き手側] の3列に並べる
+  // 右手なら利き手側が右列、左手なら左列
+  const rows = [
+    [other[0], other[1], dominant[0]],
+    [other[2], other[3], dominant[1]],
+    [other[4], other[5], dominant[2]],
+  ];
+
+  rows.forEach(row => {
+    let cells = row;
+    if (hand === 'left') {
+      // 左手：利き手側を左列に
+      cells = [
+        dominant[row.indexOf(dominant[0]) >= 0 ? 0 : row.indexOf(dominant[1]) >= 0 ? 1 : 2] ?? null,
+        other[0] ?? null,
+        other[1] ?? null,
+      ];
+      // シンプルに反転
+      cells = row.slice().reverse();
+    }
+    cells.forEach(m => {
+      if (m == null) {
+        const filler = document.createElement('div');
+        grid.appendChild(filler);
+      } else {
+        const b = document.createElement('button');
+        b.textContent = `¥${m}`;
+        const isBill = (m >= 1000);
+        b.className = isBill ? 'bill' : 'coin';
+        if (isBill) {
+          b.style.border = '3px solid #2563eb';
+          b.style.background = '#eef2ff';
+          b.style.color = '#1e3a8a';
+        } else {
+          b.style.border = '3px solid #9ca3af';
+          b.style.background = '#f9fafb';
+        }
+        b.addEventListener('click', () => { payState.paid += m; renderPay(); });
+        grid.appendChild(b);
+      }
+    });
+  });
+}
+
+function buildPayKeypad() {
+  const kp = $('#keypad');
+  kp.innerHTML = '';
+  const keys = ['1','2','3','4','5','6','7','8','9','00','0','⌫'];
+  keys.forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = k;
+    b.addEventListener('click', () => {
+      if (k === '⌫') {
+        payState.keypadBuffer = payState.keypadBuffer.slice(0,-1);
+      } else if (k === '00') {
+        payState.keypadBuffer += '00';
+      } else {
+        payState.keypadBuffer += k;
+      }
+      const v = parseInt(payState.keypadBuffer || '0', 10);
+      payState.paid = isNaN(v) ? 0 : v;
+      renderPay();
+    });
+    kp.appendChild(b);
+  });
+  const exact = document.createElement('button');
+  exact.textContent = `ぴったり ¥${payState.total}`;
+  exact.className = 'wide primary';
+  exact.addEventListener('click', () => {
+    payState.paid = payState.total;
+    payState.keypadBuffer = String(payState.total);
+    renderPay();
+  });
+  kp.appendChild(exact);
+}
+
+/* 支払い確定 */
+async function confirmPayment() {
+  if (!payState || payState.paid < payState.total) return;
+  const comp = computeChange(payState.paid, payState.total);
+  const sale = {
+    event: settings.event,
+    register: settings.register,
+    items: pendingItems.map(i => ({jan: i.jan, name: i.name, price: i.price, qty: i.qty})),
+    unregisteredJans: unregisteredJans.slice(),
+    total: payState.total,
+    paid: payState.paid,
+    change: comp.change,
+    changeCoins: comp.coins,
+    timestamp: nowJST(),
+    ts: nowTS(),
+  };
+  await idbAdd(STORE_SALES, sale);
+  $('#doneDetail').innerHTML = `
+    合計 ¥${sale.total} / お預かり ¥${sale.paid} / 釣り銭 ¥${sale.change}<br>
+    ${changeCompositionText(comp)}<br>
+    <span class="muted">${sale.event} / ${sale.register} / ${sale.timestamp}</span>
+  `;
+  pendingItems = [];
+  unregisteredJans = [];
+  payState = null;
+  showScreen('done');
+  history.pushState({ screen: 'done' }, '');
+}
+
+/* ============================================================
+   設定画面
+============================================================ */
+function renderSettings() {
+  $('#setHand').value = settings.hand;
+  $('#setTorchOnScan').checked = settings.torchOnScan;
+  $('#setConfirmRemove').checked = settings.confirmRemove;
+  $('#setScanMode').value = settings.scanMode;
+  $('#setRetainHours').value = settings.retainHours;
+  renderProdList();
+}
+function applyHandLayout() {
+  const hand = settings.hand; // 'right' | 'left'
+  const scanRow = $('#scanActionRow');
+  const dangerRow = $('#scanDangerRow');
+  if (!scanRow || !dangerRow) return;
+
+  // 読み取りボタン：利き手側
+  if (hand === 'right') {
+    scanRow.style.flexDirection = 'row-reverse';       // 読み取り→右
+    scanRow.appendChild($('#btnHoldScan'));
+    scanRow.appendChild($('#btnGoPay'));
+  } else {
+    scanRow.style.flexDirection = 'row'; // 読み取り→左
+    scanRow.appendChild($('#btnHoldScan'));
+    scanRow.appendChild($('#btnGoPay'));
+  }
+  // 危険ボタン：利き手と反対側に「全削除」を寄せる
+  if (hand === 'right') {
+    dangerRow.style.flexDirection = 'row-reverse'; // 全削除が左
+  } else {
+    dangerRow.style.flexDirection = 'row';         // 全削除が右
+  }
+  // 長押しボタンの幅調整
+  $('#btnHoldScan').style.flex = '2';
+  $('#btnGoPay').style.flex = '1';
+}
+function renderProdList() {
+  const list = $('#prodList');
+  list.innerHTML = '';
+  settings.products.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.name)}</span>
+      <span class="muted small">¥${p.price}</span>
+      <button class="danger" data-idx="${idx}" style="padding:6px 10px;">削除</button>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('button[data-idx]').forEach(b => {
+    b.addEventListener('click', () => {
+      const p = settings.products[Number(b.dataset.idx)];
+      openConfirm('商品を削除', `「${escapeHtml(p.name)}」を削除してよろしいですか？`, async () => {
+        settings.products.splice(Number(b.dataset.idx), 1);
+        await saveSettings();
+        renderProdList();
+      });
+    });
+  });
+}
+
+/* ============================================================
+   履歴
+============================================================ */
+async function openHistory() {
+  const sales = await idbGetAll(STORE_SALES);
+  sales.sort((a,b) => b.ts - a.ts);
+  const list = $('#historyList');
+  list.innerHTML = '';
+  if (sales.length === 0) {
+    list.innerHTML = '<div class="muted center" style="padding:20px;">履歴がありません</div>';
+  } else {
+    sales.forEach(s => {
+      const div = document.createElement('div');
+      div.className = 'hist-item';
+      div.innerHTML = `
+        <div class="info">
+          <div class="line1">¥${s.total}（お預かり ¥${s.paid} / 釣り銭 ¥${s.change}）</div>
+          <div class="line2">${escapeHtml(s.timestamp)} / ${escapeHtml(s.event)} / ${escapeHtml(s.register)}</div>
+          <div class="line2">${s.items.map(i => `${escapeHtml(i.name)}×${i.qty}`).join('、')}</div>
+        </div>
+        <button class="dots">⋮</button>
+      `;
+      div.querySelector('.dots').addEventListener('click', () => openHistoryMenu(s));
+      list.appendChild(div);
+    });
+  }
+  $('#ovHistory').classList.add('open');
+}
+
+let historyMenuTarget = null;
+function openHistoryMenu(sale) {
+  historyMenuTarget = sale;
+  openConfirm('操作を選択', `
+    <div class="col">
+      <button class="primary" id="hmEdit">編集</button>
+      <button class="danger" id="hmDelete">削除</button>
+    </div>
+  `, null);
+  // 確認ポップアップのフッターを隠す
+  $('#ovConfirm .panel-foot').style.display = 'none';
+  $('#hmEdit').addEventListener('click', () => {
+    $('#ovConfirm').classList.remove('open');
+    $('#ovConfirm .panel-foot').style.display = '';
+    openHistoryEdit(sale);
+  });
+  $('#hmDelete').addEventListener('click', () => {
+    $('#ovConfirm').classList.remove('open');
+    $('#ovConfirm .panel-foot').style.display = '';
+    openConfirm('履歴を削除', `この支払い（¥${sale.total}）を削除してよろしいですか？`, async () => {
+      await idbDelete(STORE_SALES, sale.id);
+      toast('削除しました');
+      openHistory();
+    });
+  });
+}
+
+function openHistoryEdit(sale) {
+  $('#heInfo').textContent = `合計 ¥${sale.total} / ${sale.timestamp}`;
+  $('#hePaid').value = sale.paid;
+  $('#heNote').value = sale.note || '';
+  $('#ovHistoryEdit').classList.add('open');
+  $('#btnHeSave').onclick = async () => {
+    const newPaid = Number($('#hePaid').value);
+    if (newPaid < sale.total) { toast('支払い金額が不足しています'); return; }
+    sale.paid = newPaid;
+    sale.change = newPaid - sale.total;
+    sale.changeCoins = computeChange(newPaid, sale.total).coins;
+    sale.note = $('#heNote').value;
+    await idbPut(STORE_SALES, sale);
+    toast('保存しました');
+    $('#ovHistoryEdit').classList.remove('open');
+    openHistory();
+  };
+}
+
+/* ============================================================
+   送信・エクスポート
+============================================================ */
+async function openExport() {
+  const sales = await idbGetAll(STORE_SALES);
+  $('#exportInfo').textContent = `保存件数: ${sales.length} 件`;
+  $('#ovExport').classList.add('open');
+}
+
+async function buildExportJSON() {
+  const sales = await idbGetAll(STORE_SALES);
+  return JSON.stringify({
+    exportedAt: nowJST(),
+    event: settings.event,
+    register: settings.register,
+    products: settings.products,
+    sales,
+  }, null, 2);
+}
+
+$('#btnShare').addEventListener('click', async () => {
+  const json = await buildExportJSON();
+  const file = new File([json], 'pos-data.json', {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    try {
+      await navigator.share({files:[file], title:'学校祭POSデータ'});
+      toast('共有しました');
+    } catch(e) { /* キャンセル */ }
+  } else if (navigator.share) {
+    try {
+      await navigator.share({title:'学校祭POSデータ', text: json});
+      toast('共有しました');
+    } catch(e) {}
+  } else {
+    toast('Web Share APIが使えません');
+  }
+});
+$('#btnDownload').addEventListener('click', async () => {
+  const json = await buildExportJSON();
+  const blob = new Blob([json], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `pos-data-${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('ダウンロードしました');
+});
+$('#btnClipboard').addEventListener('click', async () => {
+  const json = await buildExportJSON();
+  try {
+    await navigator.clipboard.writeText(json);
+    toast('コピーしました');
+  } catch(e) { toast('コピーできませんでした'); }
+});
+
+/* ============================================================
+   商品QRコード入出力
+============================================================ */
+function productsToText(products) {
+  if (!products || products.length === 0) return 'none';
+  return products.map(p => `${p.jan}, "${p.name}", ${p.price}`).join('\n');
+}
+function textToProducts(text) {
+  const t = text.trim().replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (!t || t.toLowerCase() === 'none') return null;
+  const lines = t.split('\n').map(l => l.trim()).filter(Boolean);
+  const out = [];
+  for (const line of lines) {
+    // JAN, "商品名", 金額
+    const m = line.match(/^([^,]+),\s*"([^"]*)"\s*,\s*(\d+)$/);
+    if (m) {
+      out.push({jan: m[1].trim(), name: m[2], price: Number(m[3]), cat:'imported'});
+    } else {
+      // シンプル形式にも対応 JAN, 名称, 金額
+      const parts = line.split(',').map(s => s.trim().replace(/^"|"$/g,''));
+      if (parts.length >= 3) {
+        out.push({jan: parts[0], name: parts[1], price: Number(parts[2]) || 0, cat:'imported'});
+      }
+    }
+  }
+  return out;
+}
+
+/* QR読み取り（商品登録用）：通常カメラとは別に、その場でQRを読む */
+let qrScanResolve = null;
+async function scanQRForProducts() {
+  // 簡易実装：カメラを起動し、QRを検出するまで待つ
+  toast('カメラを起動しています…');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width:{ideal:1280}, height:{ideal:720} },
+      audio:false
+    });
+    const v = document.createElement('video');
+    v.playsInline = true; v.muted = true; v.srcObject = s;
+    v.style.cssText = 'position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:400;';
+    document.body.appendChild(v);
+    await v.play();
+    // 検出
+    let det = null;
+    if ('BarcodeDetector' in window) {
+      try {
+        det = new BarcodeDetector({formats:['qr_code']});
+      } catch(e){}
+    }
+    if (!det) { toast('QR読み取りに対応していません'); s.getTracks().forEach(t=>t.stop()); v.remove(); return; }
+    let found = null;
+    const start = Date.now();
+    while (Date.now() - start < 20000) {
+      try {
+        const codes = await det.detect(v);
+        if (codes && codes.length > 0) {
+          found = codes[0].rawValue;
+          break;
+        }
+      } catch(e) {}
+      await sleep(200);
+    }
+    s.getTracks().forEach(t => t.stop());
+    v.remove();
+    if (!found) { toast('QRが読み取れませんでした'); return; }
+    const products = textToProducts(found);
+    if (!products) { toast('商品データがありません'); return; }
+    await applyImportedProducts(products);
+  } catch(e) {
+    toast('カメラを起動できません');
+  }
+}
+
+async function applyImportedProducts(products) {
+  if (!products || products.length === 0) return;
+  const current = settings.products.slice();
+  // 上書き：同じJANは置き換え、新規は追加
+  const map = new Map(current.map(p => [String(p.jan), p]));
+  for (const p of products) map.set(String(p.jan), p);
+  settings.products = [...map.values()];
+  await saveSettings();
+  toast(`${products.length}件の商品を登録しました`);
+  renderProdList();
+}
+
+/* QRコード表示（外部ライブラリなしでは困難なため、軽量にテキスト表示のみ可能。
+   ここでは「QR表示」ボタンを出すだけにして、実QRは外部APIに頼らず、
+   テキスト+URLで代替する実装にしています。v20 QRに収まらない場合も考慮。 */
+function canFitQR(text) {
+  // ざっくり：QRコードのバージョン20は最大で数字約666文字、英数約415文字、バイト約295文字程度
+  // 商品テキストはバイト列として概算
+  const bytes = new TextEncoder().encode(text).length;
+  return bytes <= 295;
+}
+
+/* 商品エクスポート */
+function openProdExport() {
+  const text = productsToText(settings.products);
+  const fit = canFitQR(text);
+  $('#peQrArea').innerHTML = '';
+  $('#btnPeQrToggle').style.display = fit ? '' : 'none';
+  $('#peInfo').textContent = `商品数: ${settings.products.length} / テキスト長: ${text.length} 文字` +
+    (fit ? '' : '（QRコードには収まりません。テキストまたはURLで共有してください）');
+  $('#ovProdExport').classList.add('open');
+  $('#btnPeQrToggle').onclick = () => {
+    // QRコード画像を外部サービスなしで描画するのは難しいため、
+    // ここではテキストを大きく表示する代替とします。
+    // 実際には qrcode ライブラリ等を読み込む必要がありますが、
+    // 完全オフライン要件のため、テキスト表示で代替します。
+    $('#peQrArea').innerHTML = `<div class="card" style="white-space:pre-wrap; word-break:break-all; font-size:12px; max-height:200px; overflow:auto;">${escapeHtml(text)}</div>`;
+  };
+  $('#btnPeClipboard').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); toast('コピーしました'); }
+    catch(e) { toast('コピーできませんでした'); }
+  };
+  $('#btnPeUrl').onclick = async () => {
+    // 商品テキストを encodeURIComponent してURLクエリに乗せる
+    // 現在のURLから既存クエリを除去して?data=... を付ける
+    const base = location.href.split('?')[0];
+    const encoded = encodeURIComponent(text);
+    const url = `${base}?data=${encoded}`;
+    try { await navigator.clipboard.writeText(url); toast('URLをコピーしました'); }
+    catch(e) { toast('コピーできませんでした'); }
+  };
+}
+
+/* ============================================================
+   初期化・イベント
+============================================================ */
+async function init() {
+  await openDB();
+  await loadSettings();
+  await initDetector();
+
+  // URLクエリ ?data=... の取り込み
+  const params = new URLSearchParams(location.search);
+  if (params.has('data')) {
+    try {
+      const text = decodeURIComponent(params.get('data'));
+      const products = textToProducts(text);
+      if (products) await applyImportedProducts(products);
+    } catch(e) {}
+  }
+
+  // 保持期間内なら自動で読み取り画面へ
+  if (settings.event && settings.register && settings.savedAt) {
+    const elapsed = Date.now() - settings.savedAt;
+    if (elapsed < settings.retainHours * 3600 * 1000) {
+      showScreen('scan');
+      $('#scanTitle').textContent = `${settings.event} / ${settings.register}`;
+      renderItems();
+      setupBackHandler();
+    } else {
+      showScreen('setup');
+    }
+  } else {
+    showScreen('setup');
+  }
+
+  // 初期入力値
+  $('#inputEvent').value = settings.event || '';
+  $('#inputRegister').value = settings.register || '';
+
+  // 支払いテンキー生成
+  buildPayKeypad();
+  updateTorchBtn();
+}
+
+/* --- イベントリスナー --- */
+
+// セットアップ
+$('#btnSetupStart').addEventListener('click', async () => {
+  const ev = $('#inputEvent').value.trim();
+  const reg = $('#inputRegister').value.trim();
+  if (!ev || !reg) { toast('イベント名とレジ名を入力してください'); return; }
+  const prevEvent = settings.event, prevReg = settings.register;
+  settings.event = ev; settings.register = reg; settings.savedAt = Date.now();
+  await saveSettings();
+
+  // イベント/レジが異なる場合、IndexedDBに残っているデータの扱い
+  if (prevEvent && prevReg && (prevEvent !== ev || prevReg !== reg)) {
+    const sales = await idbGetAll(STORE_SALES);
+    if (sales.length > 0) {
+      openConfirm('データの引き継ぎ',
+        `異なるイベント/レジのデータが ${sales.length} 件あります。<br>引き継ぎますか？（キャンセルで削除します）`,
+        () => {
+          // 引き継ぐ：何もしない
+          showScreen('scan');
+          setupBackHandler();
+        });
+      // キャンセル時は削除
+      const oldCancel = $('#btnConfirmCancel').onclick;
+      $('#btnConfirmCancel').onclick = async () => {
+        await idbClear(STORE_SALES);
+        toast('データを削除しました');
+        showScreen('scan');
+        setupBackHandler();
+      };
+      return;
+    }
+  }
+  showScreen('scan');
+  setupBackHandler();
+});
+
+$('#btnSetupQr').addEventListener('click', scanQRForProducts);
+$('#btnSetupQrText').addEventListener('click', () => {
+  $('#tiTitle').textContent = '商品登録テキスト';
+  $('#tiText').value = productsToText(settings.products);
+  $('#ovTextInput').classList.add('open');
+});
+$('#btnTiOk').addEventListener('click', async () => {
+  const products = textToProducts($('#tiText').value);
+  if (products) await applyImportedProducts(products);
+  else toast('商品データがありません');
+  $('#ovTextInput').classList.remove('open');
+});
+
+$('#btnSetupSettings').addEventListener('click', () => {
+  showScreen('settings');
+  // 設定から戻るのはセットアップ画面のみ
+  $('#btnSettingsBack').onclick = () => showScreen('setup');
+});
+
+// 読み取り画面
+$('#btnScanSettings').addEventListener('click', () => {
+  showScreen('settings');
+  $('#btnSettingsBack').onclick = () => showScreen('scan');
+});
+
+// 長押し読み取り
+let holdTimer = null;
+const btnHold = $('#btnHoldScan');
+function holdStart(e) {
+  e.preventDefault();
+  scanningHeld = true;
+  scanConsumed = false;
+  if (settings.torchOnScan) setTorch(true);
+}
+function holdEnd(e) {
+  e.preventDefault();
+  scanningHeld = false;
+  setTorch(false);
+}
+btnHold.addEventListener('pointerdown', holdStart);
+btnHold.addEventListener('pointerup', holdEnd);
+btnHold.addEventListener('pointercancel', holdEnd);
+btnHold.addEventListener('pointerleave', holdEnd);
+btnHold.addEventListener('contextmenu', e => e.preventDefault());
+
+$('#btnTorch').addEventListener('click', () => { setTorch(!torchOn); });
+$('#btnCamRestart').addEventListener('click', async () => {
+  camRestartCount = 0;
+  await startCamera();
+  toast('カメラを再起動しました');
+});
+
+$('#btnShortage').addEventListener('click', openShortage);
+function openShortage() {
+  const list = $('#shortageList');
+  list.innerHTML = '';
+  ALL_MONEY.forEach(m => {
+    const row = document.createElement('label');
+    row.className = 'setting-row';
+    row.innerHTML = `
+      <div class="label">${m}円</div>
+      <label class="switch"><input type="checkbox" data-money="${m}" ${settings.shortage[m] ? 'checked' : ''}><span class="slider"></span></label>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('change', async () => {
+      const m = inp.dataset.money;
+      if (inp.checked) settings.shortage[m] = true;
+      else delete settings.shortage[m];
+      await saveSettings();
+      const total = pendingItems.reduce((s,i)=>s+i.price*i.qty,0);
+      updateShortageNotice(total);
+    });
+  });
+  $('#ovShortage').classList.add('open');
+}
+
+$('#btnGoPay').addEventListener('click', goToPay);
+$('#btnUndoLast').addEventListener('click', undoLastItem);
+$('#btnClearAll').addEventListener('click', clearAllItems);
+$('#btnManual').addEventListener('click', openProductChoice);
+$('#btnHistory').addEventListener('click', openHistory);
+$('#btnExport').addEventListener('click', openExport);
+
+// 商品リストの個数増減・削除
+$('#itemList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const idx = Number(b.dataset.idx);
+  const act = b.dataset.act;
+  if (act === 'inc') { pendingItems[idx].qty += 1; renderItems(); }
+  else if (act === 'dec') {
+    pendingItems[idx].qty -= 1;
+    if (pendingItems[idx].qty <= 0) pendingItems.splice(idx, 1);
+    renderItems();
+  } else if (act === 'del') {
+    const it = pendingItems[idx];
+    confirmIfNeeded('商品を削除', `「${escapeHtml(it.name)}」を削除してよろしいですか？`, () => {
+      pendingItems.splice(idx, 1);
+      renderItems();
+    });
+  }
+});
+
+// 支払い画面
+$('#btnPayBack').addEventListener('click', () => { showScreen('scan'); });
+$('#btnPayModeMoney').addEventListener('click', () => {
+  payState.mode = 'money';
+  $('#payMoneyArea').classList.remove('hidden');
+  $('#payKeypadArea').classList.add('hidden');
+  renderPay();
+});
+$('#btnPayModeKeypad').addEventListener('click', () => {
+  payState.mode = 'keypad';
+  $('#payMoneyArea').classList.add('hidden');
+  $('#payKeypadArea').classList.remove('hidden');
+  payState.keypadBuffer = String(payState.paid || '');
+  renderPay();
+});
+$('#btnExact').addEventListener('click', () => {
+  payState.paid = payState.total;
+  renderPay();
+});
+$('#btnExactKeypad').addEventListener('click', () => {
+  payState.paid = payState.total;
+  payState.keypadBuffer = String(payState.total);
+  renderPay();
+});
+$('#btnPayConfirm').addEventListener('click', confirmPayment);
+
+// 完了画面
+$('#btnDoneBack').addEventListener('click', () => { showScreen('pay'); });
+$('#btnDoneNext').addEventListener('click', () => { showScreen('scan'); });
+
+// 設定画面
+$('#setHand').addEventListener('change', async () => {
+  settings.hand = $('#setHand').value;
+  await saveSettings();
+  renderSettings();
+});
+$('#setTorchOnScan').addEventListener('change', async () => {
+  settings.torchOnScan = $('#setTorchOnScan').checked;
+  await saveSettings();
+});
+$('#setConfirmRemove').addEventListener('change', async () => {
+  settings.confirmRemove = $('#setConfirmRemove').checked;
+  await saveSettings();
+});
+$('#setScanMode').addEventListener('change', async () => {
+  settings.scanMode = $('#setScanMode').value;
+  await saveSettings();
+});
+$('#setRetainHours').addEventListener('change', async () => {
+  settings.retainHours = Number($('#setRetainHours').value) || 24;
+  await saveSettings();
+});
+$('#btnSettingsToSetup').addEventListener('click', () => showScreen('setup'));
+$('#btnProdScan').addEventListener('click', async () => {
+  // JANコードをバーコードで読み取る
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720} }, audio:false
+    });
+    const v = document.createElement('video');
+    v.playsInline = true; v.muted = true; v.srcObject = s;
+    v.style.cssText = 'position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:400;';
+    document.body.appendChild(v);
+    await v.play();
+    let det = null;
+    if ('BarcodeDetector' in window) {
+      try { det = new BarcodeDetector({formats:barcodeFormats}); } catch(e){}
+    }
+    if (!det) { toast('非対応'); s.getTracks().forEach(t=>t.stop()); v.remove(); return; }
+    let found = null;
+    const start = Date.now();
+    while (Date.now() - start < 15000) {
+      try {
+        const codes = await det.detect(v);
+        if (codes && codes.length > 0) { found = codes[0].rawValue; break; }
+      } catch(e){}
+      await sleep(200);
+    }
+    s.getTracks().forEach(t=>t.stop());
+    v.remove();
+    if (found) { $('#prodJan').value = found; toast('読み取りました: ' + found); }
+    else toast('読み取れませんでした');
+  } catch(e){ toast('カメラ起動不可'); }
+});
+$('#btnProdAdd').addEventListener('click', async () => {
+  const jan = $('#prodJan').value.trim();
+  const name = $('#prodName').value.trim();
+  const price = Number($('#prodPrice').value);
+  if (!jan || !name || !price) { toast('すべて入力してください'); return; }
+  if (settings.products.some(p => String(p.jan) === jan)) {
+    openConfirm('上書き確認', `JAN ${jan} は既に登録されています。上書きしますか？`, async () => {
+      const idx = settings.products.findIndex(p => String(p.jan) === jan);
+      settings.products[idx] = {jan, name, price, cat:'custom'};
+      await saveSettings();
+      renderProdList();
+      toast('更新しました');
+    });
+  } else {
+    settings.products.push({jan, name, price, cat:'custom'});
+    await saveSettings();
+    renderProdList();
+    toast('追加しました');
+  }
+  $('#prodJan').value = ''; $('#prodName').value = ''; $('#prodPrice').value = '';
+});
+$('#btnProdExport').addEventListener('click', openProdExport);
+$('#btnSettingsClearAll').addEventListener('click', () => {
+  openConfirm('全データ削除', 'IndexedDBの売上データ・設定・商品をすべて削除します。よろしいですか？', async () => {
+    await idbClear(STORE_SALES);
+    await idbClear(STORE_PENDING);
+    settings.event = '';
+    settings.register = '';
+    settings.savedAt = 0;
+    settings.products = DEFAULT_PRODUCTS.slice();
+    settings.shortage = {};
+    await saveSettings();
+    toast('すべて削除しました');
+    showScreen('setup');
+  });
+});
+
+// オーバーレイを閉じる（data-close）
+document.addEventListener('click', (e) => {
+  if (e.target.matches('[data-close]') || e.target.closest('[data-close]')) {
+    const ov = e.target.closest('.overlay');
+    if (ov) ov.classList.remove('open');
+  }
+});
+
+// 起動
+init().then(() => {
+  // 設定デフォルト（初回のみ）
+  if (!settings._initialized) {
+    settings._initialized = true;
+    saveSettings();
+  }
+});
+</script>
+</body>
+</html>
