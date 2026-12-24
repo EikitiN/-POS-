@@ -1531,7 +1531,7 @@ function openProdExport() {
     // 現在のURLから既存クエリを除去して?data=... を付ける
     const base = location.href.split('?')[0];
     const encoded = encodeURIComponent(text);
-    const url = `${base}?data=${encoded}`;
+    const url = `${base}?openExternalBrowser=1&data=${encoded}`;
     try { await navigator.clipboard.writeText(url); toast('URLをコピーしました'); }
     catch(e) { toast('コピーできませんでした'); }
   };
